@@ -6,6 +6,7 @@ on:
     paths:
       - kdm.html
       - build.mjs
+      - welcome-preview.jpg.base64
       - 'google*.html'
   workflow_dispatch:
 
