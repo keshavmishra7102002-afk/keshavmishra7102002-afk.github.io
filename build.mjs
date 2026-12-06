@@ -42,7 +42,7 @@ if (Buffer.byteLength(html) >= 2_000_000) throw new Error('Homepage is above the
 writeFileSync(output + '/index.html', html);
 // 64×64 PNG export of the portfolio’s existing K favicon for Google Search.
 writeFileSync(output + '/favicon.png', Buffer.from(`
-iVBORw0KGgoAAAANSUhEUgAAAEAAAABABAMAAABYR2ztAAAAMFBMVEVMaXHJ0//H1f/H1f/D0fzH1f/H1f/H1f8V
+iVBORw0KGgoAAAANSUhEUgAAAEAAAABABAMAAABYR2ztAAAAMFBMVEVMaXHJ0//H1f/H1f/D0fzH1f/H1f/H1f/H1f8V
 IDqotd1FUW+Om8AoM09gbY5/jK9VF6t+AAAACHRSTlMAEsZH7510tw9FRqYAAAAJcEhZcwAACxMAAAsTAQCanBgA
 AAGpSURBVEjHrZW/S8NQEMdTxbqKOjgqiGRUcOiqLl0EJ+lYBKGjY1abaI9adD5p6VpB97o7qGTsUv+C+ie4mbw0
 L3fvvfRA/C6BvA937368O8/7V21c7taj4/ODkuPKBcy1t+Y6Xw5Aq7PvOPeBqG0RlQYwdUwvh2DohJ+vgKUz5iCw
