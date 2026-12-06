@@ -3,16 +3,25 @@ import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } fro
 
 const homepage = 'https://keshavmishra7102002-afk.github.io/';
 const siteName = 'Keshav Dutt Mishra';
+const previewFile = 'welcome-preview.jpg';
+const previewUrl = new URL(previewFile, homepage).href;
 const siteMetadata = [
   '  <link rel="canonical" href="' + homepage + '">',
   '  <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">',
   '  <meta property="og:site_name" content="' + siteName + '">',
-  '  <meta name="googlebot" content="max-image-preview:none">',
+  '  <meta property="og:image" content="' + previewUrl + '">',
+  '  <meta property="og:image:alt" content="The portfolio welcome display, with stars above a blue perspective grid.">',
   '  <script type="application/ld+json">' + JSON.stringify({
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: siteName,
     url: homepage,
+  }) + '</script>',
+  '  <script type="application/ld+json">' + JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    url: homepage,
+    primaryImageOfPage: previewUrl,
   }) + '</script>',
 ].join('\n');
 
@@ -40,6 +49,8 @@ const html = source.replace(
 
 if (Buffer.byteLength(html) >= 2_000_000) throw new Error('Homepage is above the Googlebot HTML limit.');
 writeFileSync(output + '/index.html', html);
+const previewImage = readFileSync(previewFile + '.base64', 'utf8');
+writeFileSync(output + '/' + previewFile, Buffer.from(previewImage, 'base64'));
 // 64×64 PNG export of the portfolio’s existing K favicon for Google Search.
 writeFileSync(output + '/favicon.png', Buffer.from(`
 iVBORw0KGgoAAAANSUhEUgAAAEAAAABABAMAAABYR2ztAAAAMFBMVEVMaXHJ0//H1f/H1f/D0fzH1f/H1f/H1f/H1f8V
@@ -52,7 +63,20 @@ ZPsE6E8Rx6xpEqBOgAEiDikQGYDSyACAAQPDhwXEhg/TRT+9yGjBHd7TTI05QMMcqmr3eZgNXqxoWrRD
 iDOW6poB3FEfoVVugC5pOVVuo2FUz81ow1RN4JRUtOloWtWVtGm9oPxldfjDsRUuGh/F0xMfr/j85QEijiBxiHmr
 0hgUB6k4ip3DnG8MaR3IC0VeSeJSk9eivFjl1fxH/QLmLP5ZieNYnAAAAABJRU5ErkJggg==
 `, 'base64'));
-writeFileSync(output + '/robots.txt', 'User-agent: *\nAllow: /\n\nSitemap: ' + homepage + 'sitemap.xml\n');
+// A sprite sheet contains several frames and makes a misleading search thumbnail.
+const spriteSheets = new Set(
+  (html.match(/<img\b[^>]*\bdata-spin-grid="(?:[2-9]|[1-9]\d+)"[^>]*>/g) ?? [])
+    .map(tag => /\bsrc="(\/assets\/[^"]+)"/.exec(tag)?.[1])
+    .filter(Boolean),
+);
+const robots = ['User-agent: *', 'Allow: /', ''];
+if (spriteSheets.size > 0) {
+  robots.push('User-agent: Googlebot', 'User-agent: Googlebot-Image');
+  for (const path of spriteSheets) robots.push('Disallow: ' + path);
+  robots.push('');
+}
+robots.push('Sitemap: ' + homepage + 'sitemap.xml', '');
+writeFileSync(output + '/robots.txt', robots.join('\n'));
 writeFileSync(output + '/sitemap.xml',
   '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
   '  <url><loc>' + homepage + '</loc></url>\n</urlset>\n');
