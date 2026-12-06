@@ -2,6 +2,20 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 
 const homepage = 'https://keshavmishra7102002-afk.github.io/';
+const siteName = 'Keshav Dutt Mishra';
+const siteMetadata = [
+  '  <link rel="canonical" href="' + homepage + '">',
+  '  <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">',
+  '  <meta property="og:site_name" content="' + siteName + '">',
+  '  <meta name="googlebot" content="max-image-preview:none">',
+  '  <script type="application/ld+json">' + JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: siteName,
+    url: homepage,
+  }) + '</script>',
+].join('\n');
+
 const output = 'dist';
 const assets = output + '/assets';
 mkdirSync(assets, { recursive: true });
@@ -20,10 +34,24 @@ const html = source.replace(
     writeFileSync(assets + '/' + name, image);
     return '/assets/' + name;
   },
-).replace('</head>', '  <link rel="canonical" href="' + homepage + '">\n</head>');
+)
+  .replace(/<link\b(?=[^>]*\brel=["']icon["'])(?=[^>]*\bhref=["']data:image\/)[^>]*>\r?\n?/i, '')
+  .replace('</head>', siteMetadata + '\n</head>');
 
 if (Buffer.byteLength(html) >= 2_000_000) throw new Error('Homepage is above the Googlebot HTML limit.');
 writeFileSync(output + '/index.html', html);
+// 64×64 PNG export of the portfolio’s existing K favicon for Google Search.
+writeFileSync(output + '/favicon.png', Buffer.from(`
+iVBORw0KGgoAAAANSUhEUgAAAEAAAABABAMAAABYR2ztAAAAMFBMVEVMaXHJ0//H1f/H1f/D0fzH1f/H1f/H1f8V
+IDqotd1FUW+Om8AoM09gbY5/jK9VF6t+AAAACHRSTlMAEsZH7510tw9FRqYAAAAJcEhZcwAACxMAAAsTAQCanBgA
+AAGpSURBVEjHrZW/S8NQEMdTxbqKOjgqiGRUcOiqLl0EJ+lYBKGjY1abaI9adD5p6VpB97o7qGTsUv+C+ie4mbw0
+L3fvvfRA/C6BvA937368O8/7V21c7taj4/ODkuPKBcy1t+Y6Xw5Aq7PvOPeBqG0RlQYwdUwvh2DohJ+vgKUz5iCw
+gTZ1sg4O7RADvgsgJpbAqSsNNNzAjc4RlCjP1mYZcLTYg/ZR6iH3oWN4jt/STy+OP+d/thVQy4FXfMw+OJn/CRUQ
+cOAecVDPa6rSCBz4LgwApMmscuAhMTDSv5oszwr4QPwqwkhvucWAHjMA1zQIBTwxAyqMFgW6U2YAblmiE+AFs1zQ
+ZPsE6E8Rx6xpEqBOgAEiDikQGYDSyACAAQPDhwXEhg/TRT+9yGjBHd7TTI05QMMcqmr3eZgNXqxoWrRDlqiW0Q8/
+iDOW6poB3FEfoVVugC5pOVVuo2FUz81ow1RN4JRUtOloWtWVtGm9oPxldfjDsRUuGh/F0xMfr/j85QEijiBxiHmr
+0hgUB6k4ip3DnG8MaR3IC0VeSeJSk9eivFjl1fxH/QLmLP5ZieNYnAAAAABJRU5ErkJggg==
+`, 'base64'));
 writeFileSync(output + '/robots.txt', 'User-agent: *\nAllow: /\n\nSitemap: ' + homepage + 'sitemap.xml\n');
 writeFileSync(output + '/sitemap.xml',
   '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
