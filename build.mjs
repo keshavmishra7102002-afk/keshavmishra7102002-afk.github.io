@@ -99,7 +99,7 @@ function updateWelcomeJourney(html) {
       const tidalPlanets = ['mars', 'neptune'].map(id => journey.byId.get(id)).filter(Boolean);
 `, `      });
       const journey = createSpaceJourney(stage.querySelectorAll('[data-space-object]'), glowInterval, timePerObject, journeySeed);
-      const welcomeStarts = [350];
+      const welcomeStarts = [850];
       const surgeSchedules = [];
       const tidalPlanets = ['mars', 'neptune'].map(id => journey.byId.get(id)).filter(Boolean);
 `],
@@ -202,19 +202,6 @@ function updateWelcomeJourney(html) {
         ctx.restore();
         return progress >= .29 ? object.name : '';
 `],
-    [`        const lens = object.kind === 'black-hole' ? blackHoleLens(progress) : null;
-        const galaxy = object.kind === 'galaxy' ? galaxyFlight(progress) : null;
-        const descent = object.kind === 'wormhole' ? wormhole.view(progress, width, height, horizonLine, object.duration) : null;
-        if (descent) camera.distance += descent.heldTravel * object.duration / rowInterval;
-        const blackout = descent?.blackout ?? 0;
-`, `        const lens = object.kind === 'black-hole' ? blackHoleLens(progress) : null;
-        const galaxy = object.kind === 'galaxy' ? galaxyFlight(progress) : null;
-        const descent = object.kind === 'wormhole'
-          ? wormhole.view(progress, width, height, horizonLine, object.motionDuration ?? object.duration)
-          : null;
-        if (descent) camera.distance += descent.heldTravel * object.duration / rowInterval;
-        const blackout = descent?.blackout ?? 0;
-`],
     [`      const sun = byId.get('sun');
       const chiron = byId.get('chiron');
       const fixed = [earth, galaxy, sun, chiron, ...landing];
@@ -227,14 +214,8 @@ function updateWelcomeJourney(html) {
       const chiron = byId.get('chiron');
       const planetChoices = ['callisto', 'ganymede', 'io', 'triton', 'saturn'];
       const featuredPlanet = shuffle(planetChoices, 7).find(id => byId.has(id));
-      const middle = shuffle([
-        ['halley', 4500], [featuredPlanet, 4500], ['galaxy', 8000],
-        ['black-hole', 8000], ['burning-asteroid', 5000], ['wormhole', 13000],
-      ], 8);
-      const opening = [['sun', 6500], ...middle].flatMap(([id, duration]) => {
-        const object = byId.get(id);
-        return object ? [{ ...object, duration, motionDuration: object.duration }] : [];
-      });
+      const middle = shuffle(['halley', featuredPlanet, 'galaxy', 'black-hole', 'burning-asteroid', 'wormhole'], 8);
+      const opening = ['sun', ...middle].map(id => byId.get(id)).filter(Boolean);
       const fixed = [earth, galaxy, sun, chiron, ...landing];
       // Lead the later rotation with objects that did not appear in the opening.
       const seen = new Set(opening.map(object => object.id));
@@ -244,6 +225,20 @@ function updateWelcomeJourney(html) {
       const firstEarthAt = opening.reduce((time, object) => time + object.duration, 0);
       const earthInterval = 180000;
       const landingGap = 6000;
+`],
+    [`      const afterEarth = [earth, tribute, chiron && cruise(chironDelay), chiron].filter(Boolean);
+      const postlude = afterEarth.reduce((sum, object) => sum + object.duration, 0);
+      const endPadding = (glowInterval - postlude % glowInterval) % glowInterval;
+      const firstDuration = firstEarthAt + postlude + endPadding;
+      const routes = [];
+
+`, `      const afterEarth = [earth, tribute, chiron && cruise(chironDelay), chiron].filter(Boolean);
+      const postlude = afterEarth.reduce((sum, object) => sum + object.duration, 0);
+      // Keep each lap aligned to the grid wave after the shorter opening.
+      const firstDuration = Math.ceil((firstEarthAt + postlude) / glowInterval) * glowInterval;
+      const endPadding = firstDuration - firstEarthAt - postlude;
+      const routes = [];
+
 `],
     [`        const startTime = lap === 0 ? 0 : firstDuration + (lap - 1) * earthInterval;
         let order = objects;
