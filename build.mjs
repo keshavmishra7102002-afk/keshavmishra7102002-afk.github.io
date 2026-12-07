@@ -78,13 +78,218 @@ function fitWelcomeCanvas(source) {
         drawSky(elapsed, still, lens, descent, view);`, `        clearFrame(ctx);
         drawSky(elapsed, still, lens, descent, view);`],
   ];
+  return applyWelcomeChanges(html, changes);
+}
+
+function applyWelcomeChanges(html, changes) {
   return changes.reduce((page, [before, after]) => {
-    if (!page.includes(before)) throw new Error('Unexpected welcome canvas source.');
+    if (!page.includes(before)) throw new Error('Unexpected welcome animation source.');
     return page.replace(before, after);
   }, html);
 }
 
-const source = fitWelcomeCanvas(readFileSync('kdm.html', 'utf8'));
+// The uploaded HTML can be replaced by an updated standalone export without reapplying these edits.
+function updateWelcomeJourney(html) {
+  if (html.includes('function drawSaturn(sprite, size, seconds)')) return html;
+  return applyWelcomeChanges(html, [
+    [`      });
+      const journey = createSpaceJourney(stage.querySelectorAll('[data-space-object]'), glowInterval, timePerObject, journeySeed);
+      const welcomeStarts = [nextWelcome(850)];
+      const surgeSchedules = [];
+      const tidalPlanets = ['mars', 'neptune'].map(id => journey.byId.get(id)).filter(Boolean);
+`, `      });
+      const journey = createSpaceJourney(stage.querySelectorAll('[data-space-object]'), glowInterval, timePerObject, journeySeed);
+      const welcomeStarts = [350];
+      const surgeSchedules = [];
+      const tidalPlanets = ['mars', 'neptune'].map(id => journey.byId.get(id)).filter(Boolean);
+`],
+    [`      }
+
+      function drawFlyby(object, index, progress) {
+        if (!object.image?.complete || !object.image.naturalWidth) return '';
+`, `      }
+
+      function drawSaturn(sprite, size, seconds) {
+        const bands = [
+          [.271, .022, '#ac9368ae'], [.299, .019, '#dbc18cce'], [.322, .023, '#c7aa74db'],
+          [.351, .025, '#d9bd8de0'], [.379, .026, '#ead4abd9'], [.414, .036, '#cead75ca'],
+          [.442, .018, '#aa875baa'],
+        ];
+        const tilt = .36 + .07 * Math.sin(seconds * .9);
+        const aspect = .32 + .04 * Math.sin(seconds * 1.1);
+        const globeCenter = -.006;
+        const globeRadius = .195;
+        const equator = .014;
+        const turn = 2 * Math.PI;
+
+        function paintRings(front) {
+          const from = front ? 0 : Math.PI;
+          const to = from + Math.PI;
+          ctx.save();
+          ctx.rotate(tilt);
+          ctx.scale(1, aspect);
+          for (const [radius, thickness, color] of bands) {
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = thickness;
+            ctx.arc(0, 0, radius, from, to);
+            ctx.stroke();
+          }
+
+          // Move the brighter material around the ring plane at different speeds across the bands.
+          for (let i = 0; i < 52; i += 1) {
+            const spread = (i * 37 % 53) / 52;
+            const radius = .269 + .174 * spread;
+            const phase = (i * 2.399963 + seconds * (2.05 - .8 * spread)) % turn;
+            if (phase < from || phase >= to) continue;
+            ctx.beginPath();
+            ctx.strokeStyle = i % 4 === 0 ? '#fff2c3c0' : '#f4d9a58a';
+            ctx.lineWidth = .002 + .004 * (i % 3) / 2;
+            ctx.arc(0, 0, radius, phase, Math.min(to, phase + .04 + .06 * spread));
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.scale(size, size);
+        paintRings(false);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, globeCenter, globeRadius, 0, turn);
+        ctx.clip();
+        ctx.fillStyle = '#9c8663';
+        ctx.fillRect(-.25, -.25, .5, .5);
+
+        // Use the unobscured half of the original globe. The animated rings are drawn separately.
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-.25, -.25, .5, .25 + equator);
+        ctx.clip();
+        ctx.drawImage(sprite, -.5, -.5, 1, 1);
+        ctx.restore();
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-.25, equator, .5, .25);
+        ctx.clip();
+        ctx.translate(0, 2 * equator);
+        ctx.scale(1, -1);
+        ctx.drawImage(sprite, -.5, -.5, 1, 1);
+        ctx.restore();
+        const shade = ctx.createLinearGradient(0, equator, .035, equator + globeRadius);
+        shade.addColorStop(0, '#17120d00');
+        shade.addColorStop(1, '#17120d4a');
+        ctx.fillStyle = shade;
+        ctx.fillRect(-.25, equator, .5, globeRadius);
+        ctx.restore();
+        paintRings(true);
+        ctx.restore();
+      }
+
+      function drawFlyby(object, index, progress) {
+        if (!object.image?.complete || !object.image.naturalWidth) return '';
+`],
+    [`        }
+        ctx.rotate(angle);
+        ctx.drawImage(rotationFrame(object, progress), -spriteWidth / 2, -spriteHeight / 2, spriteWidth, spriteHeight);
+        ctx.restore();
+        return progress >= .29 ? object.name : '';
+`, `        }
+        ctx.rotate(angle);
+        const sprite = rotationFrame(object, progress);
+        if (object.id === 'saturn') drawSaturn(sprite, spriteWidth, progress * object.duration / 1000);
+        else ctx.drawImage(sprite, -spriteWidth / 2, -spriteHeight / 2, spriteWidth, spriteHeight);
+        ctx.restore();
+        return progress >= .29 ? object.name : '';
+`],
+    [`        const lens = object.kind === 'black-hole' ? blackHoleLens(progress) : null;
+        const galaxy = object.kind === 'galaxy' ? galaxyFlight(progress) : null;
+        const descent = object.kind === 'wormhole' ? wormhole.view(progress, width, height, horizonLine, object.duration) : null;
+        if (descent) camera.distance += descent.heldTravel * object.duration / rowInterval;
+        const blackout = descent?.blackout ?? 0;
+`, `        const lens = object.kind === 'black-hole' ? blackHoleLens(progress) : null;
+        const galaxy = object.kind === 'galaxy' ? galaxyFlight(progress) : null;
+        const descent = object.kind === 'wormhole'
+          ? wormhole.view(progress, width, height, horizonLine, object.motionDuration ?? object.duration)
+          : null;
+        if (descent) camera.distance += descent.heldTravel * object.duration / rowInterval;
+        const blackout = descent?.blackout ?? 0;
+`],
+    [`      const sun = byId.get('sun');
+      const chiron = byId.get('chiron');
+      const fixed = [earth, galaxy, sun, chiron, ...landing];
+      const catalog = [sun, ...shuffle(objects.filter(object => !fixed.includes(object)), 0)].filter(Boolean);
+      const deferredFlybys = new Set(['uranus', 'neptune', 'europa']);
+      const firstEarthAt = 135000;
+      const earthInterval = 180000;
+      const landingGap = 6000;
+`, `      const sun = byId.get('sun');
+      const chiron = byId.get('chiron');
+      const planetChoices = ['callisto', 'ganymede', 'io', 'triton', 'saturn'];
+      const featuredPlanet = shuffle(planetChoices, 7).find(id => byId.has(id));
+      const middle = shuffle([
+        ['halley', 4500], [featuredPlanet, 4500], ['galaxy', 8000],
+        ['black-hole', 8000], ['burning-asteroid', 5000], ['wormhole', 13000],
+      ], 8);
+      const opening = [['sun', 6500], ...middle].flatMap(([id, duration]) => {
+        const object = byId.get(id);
+        return object ? [{ ...object, duration, motionDuration: object.duration }] : [];
+      });
+      const fixed = [earth, galaxy, sun, chiron, ...landing];
+      // Lead the later rotation with objects that did not appear in the opening.
+      const seen = new Set(opening.map(object => object.id));
+      const catalog = [sun, ...shuffle(objects.filter(object => !fixed.includes(object)), 0)]
+        .filter(Boolean)
+        .sort((a, b) => Number(seen.has(a.id)) - Number(seen.has(b.id)));
+      const firstEarthAt = opening.reduce((time, object) => time + object.duration, 0);
+      const earthInterval = 180000;
+      const landingGap = 6000;
+`],
+    [`        const startTime = lap === 0 ? 0 : firstDuration + (lap - 1) * earthInterval;
+        let order = objects;
+        if (earth) {
+          const earthStart = firstEarthAt + lap * earthInterval - startTime;
+          const requiredDuration = landing.reduce((sum, object) => sum + object.duration, galaxy?.duration ?? 0);
+          let timeLeft = earthStart - landingGap - requiredDuration;
+          const picks = [];
+          // Send completed flybys to the back, leaving the deferred opening flybys available for later.
+          while (timeLeft > 0) {
+            const index = catalog.findIndex(object => object.duration <= timeLeft && (lap > 0 || !deferredFlybys.has(object.id)));
+            if (index === -1) break;
+            const [object] = catalog.splice(index, 1);
+`, `        const startTime = lap === 0 ? 0 : firstDuration + (lap - 1) * earthInterval;
+        let order = objects;
+        if (earth && lap === 0) {
+          order = [...opening, ...afterEarth, cruise(endPadding)].filter(object => object.duration > 0);
+        } else if (earth) {
+          const earthStart = firstEarthAt + lap * earthInterval - startTime;
+          const requiredDuration = landing.reduce((sum, object) => sum + object.duration, galaxy?.duration ?? 0);
+          let timeLeft = earthStart - landingGap - requiredDuration;
+          const picks = [];
+          // Send completed flybys to the back of the rotation.
+          while (timeLeft > 0) {
+            const index = catalog.findIndex(object => object.duration <= timeLeft);
+            if (index === -1) break;
+            const [object] = catalog.splice(index, 1);
+`],
+    [`          }
+          catalog.push(...picks);
+          const opening = lap === 0 ? picks.splice(0, 2) : [];
+          if (galaxy) picks.push(galaxy);
+          order = [...opening, ...shuffle(picks, lap + 1), cruise(timeLeft), ...landing,
+            cruise(landingGap), ...afterEarth, cruise(endPadding)].filter(object => object.duration > 0);
+        }
+`, `          }
+          catalog.push(...picks);
+          if (galaxy) picks.push(galaxy);
+          order = [...shuffle(picks, lap + 1), cruise(timeLeft), ...landing,
+            cruise(landingGap), ...afterEarth, cruise(endPadding)].filter(object => object.duration > 0);
+        }
+`],
+  ]);
+}
+
+const source = updateWelcomeJourney(fitWelcomeCanvas(readFileSync('kdm.html', 'utf8')));
 const html = source.replace(
   /data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})/g,
   (_, encoded) => {
