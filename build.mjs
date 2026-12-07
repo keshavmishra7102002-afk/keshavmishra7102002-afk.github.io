@@ -29,7 +29,62 @@ const output = 'dist';
 const assets = output + '/assets';
 mkdirSync(assets, { recursive: true });
 
-const source = readFileSync('kdm.html', 'utf8');
+// Apply the welcome canvas fix when building the original single-file upload.
+// Updated exports already contain the same renderer changes.
+function fitWelcomeCanvas(source) {
+  const html = source.replace(/\r\n/g, '\n');
+  if (html.includes('function clearFrame(context)')) return html;
+  const changes = [
+    [`      mask-image: linear-gradient(#000 calc(100% - 5px * (1 - var(--grid-blackout, 0))), transparent);
+`, ``],
+    [`      let scale = 0;
+      let hasRevealedEarth = false;`, `      let pixelRatio = 0;
+      let hasRevealedEarth = false;`],
+    [`      function resize() {
+        if (!ctx) return;
+        const nextWidth = canvas.clientWidth;
+        const nextHeight = canvas.clientHeight;
+        const nextScale = Math.min(window.devicePixelRatio || 1, 2);
+        if (!nextWidth || !nextHeight || (width === nextWidth && height === nextHeight && scale === nextScale)) return;
+        width = nextWidth;
+        height = nextHeight;
+        scale = nextScale;
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      }
+`, `      function resize() {
+        if (!ctx) return;
+        const { width: nextWidth, height: nextHeight } = canvas.getBoundingClientRect();
+        const nextPixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        if (!nextWidth || !nextHeight || (width === nextWidth && height === nextHeight && pixelRatio === nextPixelRatio)) return;
+        width = nextWidth;
+        height = nextHeight;
+        pixelRatio = nextPixelRatio;
+        canvas.width = Math.max(1, Math.round(width * pixelRatio));
+        canvas.height = Math.max(1, Math.round(height * pixelRatio));
+      }
+
+      function clearFrame(context) {
+        // Clear in backing pixels so a rounded edge cannot retain part of an earlier frame.
+        context.resetTransform();
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+      }
+`],
+    [`        dustContext.setTransform(scale, 0, 0, scale, 0, 0);
+        dustContext.clearRect(0, 0, width, height);`, `        clearFrame(dustContext);`],
+    [`        ctx.clearRect(0, 0, width, height);
+        drawSky(elapsed, still, lens, descent, view);`, `        clearFrame(ctx);
+        drawSky(elapsed, still, lens, descent, view);`],
+  ];
+  return changes.reduce((page, [before, after]) => {
+    if (!page.includes(before)) throw new Error('Unexpected welcome canvas source.');
+    return page.replace(before, after);
+  }, html);
+}
+
+const source = fitWelcomeCanvas(readFileSync('kdm.html', 'utf8'));
 const html = source.replace(
   /data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})/g,
   (_, encoded) => {
