@@ -284,7 +284,26 @@ function updateWelcomeJourney(html) {
   ]);
 }
 
-const source = updateWelcomeJourney(fitWelcomeCanvas(readFileSync('kdm.html', 'utf8')));
+function updateOpeningAsteroid(html) {
+  const relabeled = html.replace(
+    'data-space-object="burning-asteroid" data-name="Burning asteroid"',
+    'data-space-object="burning-asteroid" data-name="Meteor"',
+  );
+  if (relabeled.includes('const asteroidSlots =')) return relabeled;
+  return applyWelcomeChanges(relabeled, [[`      const middle = shuffle(['halley', featuredPlanet, 'galaxy', 'black-hole', 'burning-asteroid', 'wormhole'], 8);
+      const opening = ['sun', ...middle].map(id => byId.get(id)).filter(Boolean);`, `      const middle = shuffle(['halley', featuredPlanet, 'galaxy', 'black-hole', 'burning-asteroid', 'wormhole'], 8)
+        .filter(id => byId.has(id));
+      // Leave at least one encounter between the Asteroid and the Meteor.
+      const asteroidSlots = Array.from({ length: middle.length + 1 }, (_, index) => index)
+        .filter(index => middle[index - 1] !== 'burning-asteroid' && middle[index] !== 'burning-asteroid');
+      if (byId.has('asteroid') && asteroidSlots.length) {
+        const [slot] = shuffle(asteroidSlots, 9);
+        middle.splice(slot, 0, 'asteroid');
+      }
+      const opening = ['sun', ...middle].map(id => byId.get(id)).filter(Boolean);`]]);
+}
+
+const source = updateOpeningAsteroid(updateWelcomeJourney(fitWelcomeCanvas(readFileSync('kdm.html', 'utf8'))));
 const html = source.replace(
   /data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})/g,
   (_, encoded) => {
