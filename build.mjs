@@ -214,8 +214,9 @@ function updateWelcomeJourney(html) {
       const chiron = byId.get('chiron');
       const planetChoices = ['callisto', 'ganymede', 'io', 'triton', 'saturn'];
       const featuredPlanet = shuffle(planetChoices, 7).find(id => byId.has(id));
-      const middle = shuffle(['halley', featuredPlanet, 'galaxy', 'black-hole', 'burning-asteroid', 'wormhole'], 8);
-      const opening = ['sun', ...middle].map(id => byId.get(id)).filter(Boolean);
+      const opening = ['sun', 'halley', featuredPlanet, 'galaxy', 'burning-asteroid', 'black-hole', 'wormhole']
+        .map(id => byId.get(id))
+        .filter(Boolean);
       const fixed = [earth, galaxy, sun, chiron, ...landing];
       // Lead the later rotation with objects that did not appear in the opening.
       const seen = new Set(opening.map(object => object.id));
