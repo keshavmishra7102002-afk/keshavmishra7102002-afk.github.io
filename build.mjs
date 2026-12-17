@@ -301,7 +301,23 @@ function updatePortfolioBio(html) {
   ]);
 }
 
-const source = updatePortfolioBio(updateWelcomeJourney(fitWelcomeCanvas(readFileSync('kdm.html', 'utf8')))).replace(
+function updateBookstallProject(html) {
+  if (html.includes('id="bookstall-saathi"')) return html;
+  const card = /<article class="project project--pao-aur-gao project--web"[^>]*>[\s\S]*?<\/article>/;
+  const content = html.replace(card, () => "<article class=\"project project--bookstall-saathi project--web\" id=\"bookstall-saathi\" aria-labelledby=\"bookstall-saathi-heading\">\n          <div class=\"project-stage\">\n            <a class=\"walkthrough-cover\" href=\"bookstall-saathi-walkthrough.mp4\" data-walkthrough aria-haspopup=\"dialog\" aria-label=\"Play BookStall Saathi walkthrough, 8 minutes 41 seconds\">\n              <img alt=\"\" src=\"bookstall-saathi-cover.png\" width=\"550\" height=\"279\" loading=\"lazy\" decoding=\"async\">\n              <span class=\"walkthrough-duration\" aria-hidden=\"true\">8:41</span>\n            </a>\n          </div>\n          <div class=\"project-info\">\n            <div class=\"project-meta\"><span>Bookstall management</span><span class=\"project-status\">Live web app</span></div>\n            <h3 id=\"bookstall-saathi-heading\">BookStall Saathi</h3>\n            <p>A web app for volunteer bookstall teams to track inventory and sales, log purchases, plan stalls, and record volunteer attendance.</p>\n            <div class=\"project-actions\">\n              <a class=\"quiet-link\" href=\"https://bookstallsaathi.pages.dev/\" target=\"_blank\" rel=\"noopener noreferrer\">Visit BookStall Saathi</a>\n            </div>\n          </div>\n        </article>");
+  if (content === html) throw new Error('Missing the old project card.');
+  return applyWelcomeChanges(content, [
+    [".project--pao-aur-gao", ".project--bookstall-saathi"],
+    [".project--pao-aur-gao", ".project--bookstall-saathi"],
+    ["  </style>\n</head>", "\n    .walkthrough-cover {\n      position: relative;\n      display: block;\n      width: 100%;\n      max-width: 534px;\n      aspect-ratio: 534 / 250;\n      container-type: inline-size;\n      align-self: center;\n      overflow: hidden;\n      border-radius: 4.5% / 9.6%;\n      background: #493763;\n    }\n    .walkthrough-cover img { position: absolute; top: -5.2%; left: -1.31%; width: 103%; max-width: none; height: auto; }\n    .walkthrough-duration {\n      position: absolute;\n      inset: 79.6% 3% 5.6% auto;\n      min-width: 11.5%;\n      display: grid;\n      place-items: center;\n      padding-inline: 3px;\n      border-radius: 1.8cqw;\n      background: #1b1525;\n      color: #fff;\n      font: 800 4.15cqw/1 var(--heading);\n      font-variant-numeric: tabular-nums;\n    }\n    .walkthrough-dialog { width: min(560px, calc(100% - 24px)); }\n    .walkthrough-dialog video { display: block; width: auto; max-width: 100%; max-height: 72vh; margin-inline: auto; }\n  </style>\n</head>"],
+    ["<a href=\"https://paoaurgaowebsite.netlify.app/\" target=\"_blank\" rel=\"noopener noreferrer\">Pao Aur Gao</a>", "<a href=\"https://bookstallsaathi.pages.dev/\" target=\"_blank\" rel=\"noopener noreferrer\">BookStall Saathi</a>"],
+    ["  <script>\n    function createGridRenderer", "  <dialog class=\"gallery walkthrough-dialog\" aria-labelledby=\"walkthrough-heading\">\n    <header>\n      <h2 id=\"walkthrough-heading\">BookStall Saathi walkthrough</h2>\n      <form method=\"dialog\"><button class=\"gallery-close\" aria-label=\"Close walkthrough\">Close</button></form>\n    </header>\n    <video controls playsinline preload=\"none\" aria-labelledby=\"walkthrough-heading\">\n      <source src=\"bookstall-saathi-walkthrough.mp4\" type=\"video/mp4\">\n      <a href=\"bookstall-saathi-walkthrough.mp4\">Open the walkthrough video</a>\n    </video>\n  </dialog>\n  <script>\n    function createGridRenderer"],
+    ["    const navigation = [...document.querySelectorAll('nav a')].map(link => ({", "    const walkthroughLink = document.querySelector('[data-walkthrough]');\n    const walkthroughDialog = document.querySelector('.walkthrough-dialog');\n    const walkthroughVideo = walkthroughDialog.querySelector('video');\n\n    walkthroughLink.addEventListener('click', event => {\n      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||\n          typeof walkthroughDialog.showModal !== 'function') return;\n      event.preventDefault();\n      walkthroughDialog.showModal();\n      walkthroughVideo.play().catch(() => {});\n    });\n    walkthroughDialog.addEventListener('close', () => walkthroughVideo.pause());\n\n    const navigation = [...document.querySelectorAll('nav a')].map(link => ({"],
+    ["    const gallery = document.querySelector('.gallery');", "    const gallery = document.querySelector('.gallery:not(.walkthrough-dialog)');"],
+  ]);
+}
+
+const source = updateBookstallProject(updatePortfolioBio(updateWelcomeJourney(fitWelcomeCanvas(readFileSync('kdm.html', 'utf8'))))).replace(
   'data-space-object="burning-asteroid" data-name="Burning asteroid"',
   'data-space-object="burning-asteroid" data-name="Meteor"',
 );
@@ -324,6 +340,9 @@ const html = source.replace(
 
 if (Buffer.byteLength(html) >= 2_000_000) throw new Error('Homepage is above the Googlebot HTML limit.');
 writeFileSync(output + '/index.html', html);
+for (const media of ['bookstall-saathi-cover.png', 'bookstall-saathi-walkthrough.mp4']) {
+  copyFileSync(media, output + '/' + media);
+}
 const previewImage = readFileSync(previewFile + '.base64', 'utf8');
 writeFileSync(output + '/' + previewFile, Buffer.from(previewImage, 'base64'));
 // 64×64 PNG export of the portfolio’s existing K favicon for Google Search.
