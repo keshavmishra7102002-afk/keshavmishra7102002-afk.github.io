@@ -7,6 +7,7 @@ on:
       - kdm.html
       - build.mjs
       - welcome-preview.jpg.base64
+      - 'bookstall-saathi-*'
       - 'google*.html'
   workflow_dispatch:
 
