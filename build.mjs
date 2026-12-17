@@ -285,7 +285,23 @@ function updateWelcomeJourney(html) {
   ]);
 }
 
-const source = updateWelcomeJourney(fitWelcomeCanvas(readFileSync('kdm.html', 'utf8'))).replace(
+// Keep the published portfolio in sync with the updated standalone export.
+function updatePortfolioBio(html) {
+  if (!html.includes('id="education"')) return html;
+  return applyWelcomeChanges(html, [
+    ["Keshav Dutt Mishra — University of Delhi student and independent developer building", "Keshav Dutt Mishra — Independent developer building"],
+    ["\"description\":\"University of Delhi student and independent developer building", "\"description\":\"Independent developer building"],
+    ["a University of Delhi student and independent developer.", "an independent developer."],
+    ["a student at the University of Delhi and an independent developer.", "an independent developer."],
+    ["        <a href=\"#education\">Education</a>\n", ""],
+    ["        <dl class=\"facts\" id=\"education\">\n          <div><dt>Education</dt><dd>University of Delhi</dd></div>\n          <div><dt>Studying</dt><dd>Computer Applications &amp; History</dd></div>", "        <dl class=\"facts\">"],
+    ["grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px;", "grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px;"],
+    ["      .facts { grid-template-columns: 1fr 1fr; }\n      .facts div { padding-inline: 12px; }\n      .facts div:nth-child(odd) { padding-left: 0; border-left: 0; }\n      .facts div:nth-child(n+3) { border-top: 1px solid #b7c3ad; }", "      .facts div { padding-inline: 12px; }\n      .facts div:first-child { padding-left: 0; }"],
+    ["      .facts, .facts div:nth-child(n+3) { border-color: var(--rule); }\n", ""],
+  ]);
+}
+
+const source = updatePortfolioBio(updateWelcomeJourney(fitWelcomeCanvas(readFileSync('kdm.html', 'utf8')))).replace(
   'data-space-object="burning-asteroid" data-name="Burning asteroid"',
   'data-space-object="burning-asteroid" data-name="Meteor"',
 );
