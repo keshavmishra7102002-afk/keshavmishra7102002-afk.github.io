@@ -369,6 +369,7 @@ function updateProjectGallery(html) {
   html = applyWelcomeChanges(html, [
     [`    const gallery = document.querySelector('.gallery');`, `    const gallery = document.querySelector('.gallery');
     const previewPictures = new Map();
+    let inlineWalkthrough;
 
     function getProjectPictures(project) {
       const rotatingPictures = previewPictures.get(project);
@@ -406,10 +407,73 @@ function updateProjectGallery(html) {
     }
 
     function canRotatePreview(showcase) {
-      return visibleProjectPreviews.has(showcase) && !document.hidden && !motionPreference.matches &&
-        !gallery.open && !showcase.matches(':focus-within') &&
+      if (!visibleProjectPreviews.has(showcase) || document.hidden || motionPreference.matches ||
+          gallery.open || inlineWalkthrough?.showcase === showcase) return false;
+      if (showcase.classList.contains('bookstall-showcase')) return true;
+      return !showcase.matches(':focus-within') &&
         !(pointerCanHover.matches && showcase.matches(':hover'));
     }
+
+    function playWalkthroughInFrame(button, picture) {
+      // Use the same player if the other frame is selected while the video is open.
+      if (inlineWalkthrough) {
+        inlineWalkthrough.video.focus({ preventScroll: true });
+        inlineWalkthrough.video.play().catch(() => {});
+        return;
+      }
+      const showcase = button.closest('.bookstall-showcase');
+      const video = document.createElement('video');
+      video.className = 'inline-walkthrough';
+      video.controls = true;
+      video.playsInline = true;
+      video.poster = picture.src;
+      video.src = picture.video;
+      video.setAttribute('aria-label', 'BookStall Saathi walkthrough');
+
+      function positionPlayer() {
+        video.style.left = button.offsetLeft + 'px';
+        video.style.top = button.offsetTop + 'px';
+        video.style.width = button.offsetWidth + 'px';
+        video.style.height = button.offsetHeight + 'px';
+        video.style.borderRadius = getComputedStyle(button).borderRadius;
+      }
+
+      let resumeTimer;
+      function resumePreviews() {
+        if (document.fullscreenElement === video) return;
+        clearTimeout(resumeTimer);
+        observer.disconnect();
+        inlineWalkthrough = null;
+        video.remove();
+        button.disabled = false;
+        advanceProjectPreview(showcase);
+      }
+
+      function scheduleResume() {
+        clearTimeout(resumeTimer);
+        resumeTimer = window.setTimeout(resumePreviews, 5000);
+      }
+
+      const observer = new ResizeObserver(positionPlayer);
+      inlineWalkthrough = { showcase, video, finish: resumePreviews };
+      showcase.append(video);
+      button.disabled = true;
+      positionPlayer();
+      observer.observe(showcase);
+      video.addEventListener('play', () => clearTimeout(resumeTimer));
+      video.addEventListener('pause', scheduleResume);
+      video.addEventListener('ended', scheduleResume);
+      video.addEventListener('error', resumePreviews);
+      video.addEventListener('keydown', event => {
+        if (event.key === 'Escape') resumePreviews();
+      });
+      video.focus({ preventScroll: true });
+      video.play().catch(scheduleResume);
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && inlineWalkthrough?.video.paused) inlineWalkthrough.finish();
+    });
 
     async function advanceProjectPreview(showcase) {
       const preview = projectPreviews.get(showcase);
@@ -456,7 +520,10 @@ function updateProjectGallery(html) {
   return applyWelcomeChanges(html, [
     ['  </style>', `
     .gallery-figure video { max-width: 100%; max-height: 65vh; max-height: 65dvh; border-radius: 6px; }
-    .gallery-figure :is(img, video)[hidden] { display: none; }
+    .gallery-figure :is(video, .gallery-stage)[hidden] { display: none; }
+    .bookstall-showcase .screenshot img { position: absolute; inset: 0; display: block; }
+    .bookstall-showcase .screenshot:disabled { opacity: 0; }
+    .bookstall-showcase .inline-walkthrough { position: absolute; z-index: 4; object-fit: contain; background: #0a0810; }
     .bookstall-showcase [data-video-preview]:first-child img { object-fit: cover; }
     .bookstall-showcase [data-video-preview]:last-child::before,
     .bookstall-showcase [data-video-preview]:last-child::after {
@@ -489,12 +556,12 @@ function updateProjectGallery(html) {
     }
   </style>`],
     ['      <figure class="gallery-figure">\n', '      <figure class="gallery-figure">\n        <video controls playsinline preload="none" hidden aria-label="BookStall Saathi walkthrough"></video>\n'],
-    ["    const galleryImage = gallery.querySelector('img');", "    const galleryImage = gallery.querySelector('img');\n    const galleryVideo = gallery.querySelector('video');"],
+    ["    const galleryImage = gallery.querySelector('img');", "    const galleryImage = gallery.querySelector('img');\n    const galleryStage = gallery.querySelector('.gallery-stage');\n    const galleryVideo = gallery.querySelector('video');"],
     [`      galleryImage.alt = picture.alt;
       galleryImage.src = picture.currentSrc || picture.src;
       galleryCaption.textContent = picture.dataset.caption;`, `      galleryVideo.pause();
       galleryVideo.hidden = !picture.video;
-      galleryImage.hidden = Boolean(picture.video);
+      galleryStage.hidden = Boolean(picture.video);
       if (picture.video) {
         galleryVideo.poster = picture.src;
         galleryVideo.src = picture.video;
@@ -505,8 +572,14 @@ function updateProjectGallery(html) {
         galleryImage.src = picture.currentSrc || picture.src;
       }
       galleryCaption.textContent = picture.caption || picture.dataset.caption;`],
+    [`        galleryTitle.textContent = project.querySelector('h3').textContent;`, `        if (button.hasAttribute('data-video-preview')) {
+          playWalkthroughInFrame(button, pictures[Number(button.dataset.index)]);
+          return;
+        }
+        inlineWalkthrough?.finish();
+        galleryTitle.textContent = project.querySelector('h3').textContent;`],
     [`        gallery.showModal();`, `        gallery.showModal();
-        if (button.matches('[data-play-gallery-video], [data-video-preview]') && !galleryVideo.hidden) {
+        if (button.hasAttribute('data-play-gallery-video') && !galleryVideo.hidden) {
           galleryVideo.play().catch(() => {});
         }`],
     [`    gallery.addEventListener('close', () => galleryImage.removeAttribute('src'));`, `    gallery.addEventListener('close', () => {
