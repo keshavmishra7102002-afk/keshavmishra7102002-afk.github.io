@@ -311,7 +311,8 @@ const bookstallScreens = [
 ];
 
 function updateBookstallProject(html) {
-  if (html.includes('class="showcase showcase--web bookstall-showcase"')) return html;
+  if (html.includes('data-play-gallery-video')) return html;
+  const hadFramedPreview = html.includes('class="showcase showcase--web bookstall-showcase"');
   const images = bookstallScreens.map(([file, caption, alt], index) => {
     const dimensions = file.startsWith('desktop') ? 'width="1440" height="900"' : 'width="780" height="1688"';
     return `<img src="bookstall-saathi-${file}.png" ${dimensions} alt="${alt}" data-caption="${caption}" data-picture-index="${index}" loading="lazy" decoding="async">`;
@@ -330,18 +331,22 @@ function updateBookstallProject(html) {
           </div>
           <div hidden>
             ${[1, 2, 4, 5].map(index => images[index]).join('\n            ')}
+            <img src="bookstall-saathi-walkthrough-preview.jpg" data-preview-desktop="bookstall-saathi-walkthrough-desktop.jpg" data-video="bookstall-saathi-walkthrough-457.mp4" data-caption="Walkthrough · 4:57" data-picture-index="6" alt="BookStall Saathi walkthrough preview" loading="lazy" decoding="async">
           </div>
           <div class="project-info">
             <div class="project-meta"><span>Bookstall management</span><span class="project-status">Live web app</span></div>
             <h3 id="bookstall-saathi-heading">BookStall Saathi</h3>
             <p>A web app for volunteer bookstall teams to track inventory and sales, log purchases, plan stalls, and record volunteer attendance.</p>
             <div class="project-actions">
-              <button class="gallery-button quiet-link" type="button" data-gallery="bookstall-saathi" aria-haspopup="dialog">View 6 screenshots</button>
+              <button class="gallery-button quiet-link" type="button" data-gallery="bookstall-saathi" aria-haspopup="dialog">View gallery (7)</button>
+              <button class="gallery-button quiet-link" type="button" data-gallery="bookstall-saathi" data-index="6" data-play-gallery-video aria-haspopup="dialog">Watch walkthrough · 4:57</button>
               <a class="quiet-link" href="https://bookstallsaathi.pages.dev/" target="_blank" rel="noopener noreferrer">Visit BookStall Saathi</a>
             </div>
           </div>
         </article>`);
   if (content === html) throw new Error('Missing the BookStall Saathi project card.');
+
+  if (hadFramedPreview) return content;
 
   // Also accept a standalone export from before the framed previews.
   return content.replaceAll('.project--pao-aur-gao', '.project--bookstall-saathi')
@@ -357,69 +362,79 @@ function updateBookstallProject(html) {
     .replace(".gallery:not(.walkthrough-dialog)", ".gallery");
 }
 
-function rotatePhonePreviews(html) {
-  if (html.includes('const phonePreviewPictures = new Map();')) return html;
-  return applyWelcomeChanges(html, [
+function updateProjectGallery(html) {
+  if (html.includes('const galleryVideo = gallery.querySelector')) return html;
+  // Older standalone exports already have the former phone-only rotation.
+  html = html.replace(/\n    const phonePreviewPictures = new Map\(\);[\s\S]*?(?=\n    const galleryTitle =)/, '');
+  html = applyWelcomeChanges(html, [
     [`    const gallery = document.querySelector('.gallery');`, `    const gallery = document.querySelector('.gallery');
-    const phonePreviewPictures = new Map();
+    const previewPictures = new Map();
 
     function getProjectPictures(project) {
-      const rotatingPictures = phonePreviewPictures.get(project);
+      const rotatingPictures = previewPictures.get(project);
       return rotatingPictures || [...project.querySelectorAll('img[data-caption]')]
         .sort((first, second) => Number(first.dataset.pictureIndex) - Number(second.dataset.pictureIndex));
     }
 
-    const phonePreviews = new Map();
-    const visiblePhonePreviews = new Set();
+    const projectPreviews = new Map();
+    const visibleProjectPreviews = new Set();
     const pointerCanHover = window.matchMedia('(hover: hover)');
-    const phonePreviewObserver = new IntersectionObserver(entries => {
+    const projectPreviewObserver = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        if (entry.isIntersecting) visiblePhonePreviews.add(entry.target);
-        else visiblePhonePreviews.delete(entry.target);
+        if (entry.isIntersecting) visibleProjectPreviews.add(entry.target);
+        else visibleProjectPreviews.delete(entry.target);
       }
     }, { threshold: 0.25 });
 
-    for (const showcase of document.querySelectorAll('.showcase--phones')) {
+    for (const showcase of document.querySelectorAll('.showcase--phones, .bookstall-showcase')) {
       const project = showcase.closest('.project');
       const pictures = getProjectPictures(project).map(image => ({
         src: image.currentSrc || image.src,
         alt: image.alt,
-        dataset: { caption: image.dataset.caption }
+        caption: image.dataset.caption,
+        desktopPreview: image.dataset.previewDesktop ? new URL(image.dataset.previewDesktop, document.baseURI).href : '',
+        video: image.dataset.video ? new URL(image.dataset.video, document.baseURI).href : ''
       }));
       const frames = [...showcase.querySelectorAll('button.screenshot')];
       if (pictures.length <= frames.length) continue;
-      phonePreviewPictures.set(project, pictures);
-      phonePreviews.set(showcase, { frames, pictures, offset: 0, loading: false });
-      phonePreviewObserver.observe(showcase);
+      previewPictures.set(project, pictures);
+      const sequence = showcase.classList.contains('bookstall-showcase')
+        ? [[0, 3], [1, 4], [2, 5], [6, 6]]
+        : pictures.map((_, offset) => frames.map((_, index) => (offset + index) % pictures.length));
+      projectPreviews.set(showcase, { frames, pictures, sequence, offset: 0, loading: false });
+      projectPreviewObserver.observe(showcase);
     }
 
     function canRotatePreview(showcase) {
-      return visiblePhonePreviews.has(showcase) && !document.hidden && !motionPreference.matches &&
+      return visibleProjectPreviews.has(showcase) && !document.hidden && !motionPreference.matches &&
         !gallery.open && !showcase.matches(':focus-within') &&
         !(pointerCanHover.matches && showcase.matches(':hover'));
     }
 
-    async function advancePhonePreview(showcase) {
-      const preview = phonePreviews.get(showcase);
+    async function advanceProjectPreview(showcase) {
+      const preview = projectPreviews.get(showcase);
       if (preview.loading || !canRotatePreview(showcase)) return;
-      const offset = (preview.offset + 1) % preview.pictures.length;
-      const indexes = preview.frames.map((_, index) => (offset + index) % preview.pictures.length);
+      const offset = (preview.offset + 1) % preview.sequence.length;
+      const slides = preview.sequence[offset].map((index, position) => {
+        const picture = preview.pictures[index];
+        return { picture, index, src: position === 0 && picture.desktopPreview || picture.src };
+      });
       preview.loading = true;
       try {
-        await Promise.all(indexes.map(index => {
+        await Promise.all(slides.map(slide => {
           const image = new Image();
-          image.src = preview.pictures[index].src;
+          image.src = slide.src;
           return image.decode();
         }));
         if (!canRotatePreview(showcase)) return;
         preview.frames.forEach((button, position) => {
-          const index = indexes[position];
-          const picture = preview.pictures[index];
+          const { picture, index, src } = slides[position];
           const image = button.querySelector('img');
-          image.src = picture.src;
+          image.src = src;
           image.alt = picture.alt;
           button.dataset.index = index;
-          button.setAttribute('aria-label', 'View screenshot · ' + picture.dataset.caption);
+          button.toggleAttribute('data-video-preview', Boolean(picture.video));
+          button.setAttribute('aria-label', picture.video ? 'Play BookStall Saathi walkthrough · 4:57' : 'View screenshot · ' + picture.caption);
         });
         preview.offset = offset;
       } catch {
@@ -429,14 +444,78 @@ function rotatePhonePreviews(html) {
       }
     }
 
-    if (phonePreviews.size) {
+    if (projectPreviews.size) {
       window.setInterval(() => {
-        for (const showcase of visiblePhonePreviews) advancePhonePreview(showcase);
+        for (const showcase of visibleProjectPreviews) advanceProjectPreview(showcase);
       }, 5000);
     }`],
     [`        pictures = [...project.querySelectorAll('img[data-caption]')]
           .sort((first, second) => Number(first.dataset.pictureIndex) - Number(second.dataset.pictureIndex));`,
       `        pictures = getProjectPictures(project);`],
+  ].filter(([before]) => html.includes(before)));
+  return applyWelcomeChanges(html, [
+    ['  </style>', `
+    .gallery-figure video { max-width: 100%; max-height: 65vh; max-height: 65dvh; border-radius: 6px; }
+    .gallery-figure :is(img, video)[hidden] { display: none; }
+    .bookstall-showcase [data-video-preview]:first-child img { object-fit: cover; }
+    .bookstall-showcase [data-video-preview]:last-child::before,
+    .bookstall-showcase [data-video-preview]:last-child::after {
+      position: absolute;
+      z-index: 1;
+      background: #231936ed;
+      color: #fff;
+      pointer-events: none;
+    }
+    .bookstall-showcase [data-video-preview]:last-child::before {
+      content: '▶';
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -50%);
+      display: grid;
+      place-items: center;
+      width: 50%;
+      aspect-ratio: 1;
+      border: 1px solid #ffffffbd;
+      border-radius: 50%;
+      font-size: clamp(10px, 1.6vw, 18px);
+    }
+    .bookstall-showcase [data-video-preview]:last-child::after {
+      content: '4:57';
+      right: 3px;
+      bottom: 4px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      line-height: 1.3;
+      font: 700 .7rem/1.3 var(--heading);
+    }
+  </style>`],
+    ['      <figure class="gallery-figure">\n', '      <figure class="gallery-figure">\n        <video controls playsinline preload="none" hidden aria-label="BookStall Saathi walkthrough"></video>\n'],
+    ["    const galleryImage = gallery.querySelector('img');", "    const galleryImage = gallery.querySelector('img');\n    const galleryVideo = gallery.querySelector('video');"],
+    [`      galleryImage.alt = picture.alt;
+      galleryImage.src = picture.currentSrc || picture.src;
+      galleryCaption.textContent = picture.dataset.caption;`, `      galleryVideo.pause();
+      galleryVideo.hidden = !picture.video;
+      galleryImage.hidden = Boolean(picture.video);
+      if (picture.video) {
+        galleryVideo.poster = picture.src;
+        galleryVideo.src = picture.video;
+      } else {
+        galleryVideo.removeAttribute('src');
+        galleryVideo.load();
+        galleryImage.alt = picture.alt;
+        galleryImage.src = picture.currentSrc || picture.src;
+      }
+      galleryCaption.textContent = picture.caption || picture.dataset.caption;`],
+    [`        gallery.showModal();`, `        gallery.showModal();
+        if (button.matches('[data-play-gallery-video], [data-video-preview]') && !galleryVideo.hidden) {
+          galleryVideo.play().catch(() => {});
+        }`],
+    [`    gallery.addEventListener('close', () => galleryImage.removeAttribute('src'));`, `    gallery.addEventListener('close', () => {
+      galleryImage.removeAttribute('src');
+      galleryVideo.pause();
+      galleryVideo.removeAttribute('src');
+      galleryVideo.load();
+    });`],
+    [`      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {`, `      if (event.target !== galleryVideo && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {`],
   ]);
 }
 
@@ -452,7 +531,7 @@ function keepWelcomePlaying(html) {
 }
 
 const pageSource = fitWelcomeCanvas(readFileSync('kdm.html', 'utf8'));
-const source = rotatePhonePreviews(keepWelcomePlaying(updateBookstallProject(updatePortfolioBio(updateWelcomeJourney(pageSource))))).replace(
+const source = updateProjectGallery(keepWelcomePlaying(updateBookstallProject(updatePortfolioBio(updateWelcomeJourney(pageSource))))).replace(
   'data-space-object="burning-asteroid" data-name="Burning asteroid"',
   'data-space-object="burning-asteroid" data-name="Meteor"',
 );
@@ -476,6 +555,9 @@ const html = source.replace(
 if (Buffer.byteLength(html) >= 2_000_000) throw new Error('Homepage is above the Googlebot HTML limit.');
 writeFileSync(output + '/index.html', html);
 const bookstallMedia = [
+  'bookstall-saathi-walkthrough-457.mp4',
+  'bookstall-saathi-walkthrough-preview.jpg',
+  'bookstall-saathi-walkthrough-desktop.jpg',
   'bookstall-saathi-cover.png',
   'bookstall-saathi-walkthrough.mp4',
   'bookstall-saathi-desktop-home.png',
