@@ -603,8 +603,48 @@ function keepWelcomePlaying(html) {
   ]);
 }
 
+function stabilizeBookstallPreviews(html) {
+  if (html.includes('--bookstall-stage-height')) return html;
+  return applyWelcomeChanges(html, [
+    [`    .bookstall-showcase .screenshot:first-child { aspect-ratio: 1.6; }`, `    .bookstall-showcase {
+      --bookstall-stage-height: calc(var(--original-stage-height) * 1.16);
+      position: absolute;
+      inset: 0;
+      width: auto;
+      height: auto;
+      padding: 0;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .bookstall-showcase .screenshot:first-child {
+      width: min(88%, calc((var(--bookstall-stage-height) - 32px) * 1.6));
+      aspect-ratio: 8 / 5;
+    }
+    .bookstall-showcase .screenshot + .screenshot {
+      right: max(9px, calc((100% - (var(--bookstall-stage-height) - 32px) * 1.6) / 2 - 12px));
+    }`],
+    [`        await Promise.all(slides.map(slide => {
+          const image = new Image();
+          image.src = slide.src;
+          return image.decode();
+        }));`, `        const nextImages = await Promise.all(slides.map(async ({ picture, src }) => {
+          const image = new Image();
+          image.alt = picture.alt;
+          image.src = src;
+          await image.decode();
+          return image;
+        }));`],
+    [`          const { picture, index, src } = slides[position];
+          const image = button.querySelector('img');
+          image.src = src;
+          image.alt = picture.alt;`, `          const { picture, index } = slides[position];
+          button.querySelector('img').replaceWith(nextImages[position]);`],
+  ]).replace(/(<div class="showcase showcase--web bookstall-showcase">[\s\S]*?<\/div>)/, stage =>
+    stage.replaceAll('loading="lazy"', 'loading="eager"'));
+}
+
 const pageSource = fitWelcomeCanvas(readFileSync('kdm.html', 'utf8'));
-const source = updateProjectGallery(keepWelcomePlaying(updateBookstallProject(updatePortfolioBio(updateWelcomeJourney(pageSource))))).replace(
+const source = stabilizeBookstallPreviews(updateProjectGallery(keepWelcomePlaying(updateBookstallProject(updatePortfolioBio(updateWelcomeJourney(pageSource)))))).replace(
   'data-space-object="burning-asteroid" data-name="Burning asteroid"',
   'data-space-object="burning-asteroid" data-name="Meteor"',
 );
