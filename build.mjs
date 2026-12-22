@@ -317,7 +317,20 @@ function updateBookstallProject(html) {
   ]);
 }
 
-const source = updateBookstallProject(updatePortfolioBio(updateWelcomeJourney(fitWelcomeCanvas(readFileSync('kdm.html', 'utf8'))))).replace(
+function updatePortfolioMedia(html) {
+  if (html.includes('class="bookstall-thumbnails"')) return html;
+  return applyWelcomeChanges(html, [
+    ["    .walkthrough-cover {", "    .bookstall-media { width: min(100%, 534px); display: grid; gap: 10px; margin-block: auto; }\n    .bookstall-thumbnails { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }\n    .bookstall-thumbnails button { display: block; min-width: 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); cursor: pointer; }\n    .bookstall-thumbnails img { display: block; width: 100%; height: auto; }\n    .walkthrough-cover {"],
+    ["            <a class=\"walkthrough-cover\" href=\"bookstall-saathi-walkthrough.mp4\" data-walkthrough aria-haspopup=\"dialog\" aria-label=\"Play BookStall Saathi walkthrough, 8 minutes 41 seconds\">\n              <img alt=\"\" src=\"bookstall-saathi-cover.png\" width=\"550\" height=\"279\" loading=\"lazy\" decoding=\"async\">\n              <span class=\"walkthrough-duration\" aria-hidden=\"true\">8:41</span>\n            </a>", "            <div class=\"bookstall-media\">\n              <a class=\"walkthrough-cover\" href=\"bookstall-saathi-walkthrough.mp4\" data-walkthrough aria-haspopup=\"dialog\" aria-label=\"Play BookStall Saathi walkthrough, 8 minutes 41 seconds\">\n                <img alt=\"\" src=\"bookstall-saathi-cover.png\" width=\"550\" height=\"279\" loading=\"lazy\" decoding=\"async\">\n                <span class=\"walkthrough-duration\" aria-hidden=\"true\">8:41</span>\n              </a>\n              <div class=\"bookstall-thumbnails\">\n                <button type=\"button\" data-gallery=\"bookstall-saathi\" data-index=\"0\" aria-haspopup=\"dialog\" aria-label=\"View BookStall Saathi desktop Home screenshot\"><img src=\"bookstall-saathi-desktop-home.png\" width=\"1440\" height=\"900\" alt=\"BookStall Saathi desktop demo workspace and upcoming bookstall\" data-caption=\"Desktop · Home\" data-picture-index=\"0\" loading=\"lazy\" decoding=\"async\"></button>\n                <button type=\"button\" data-gallery=\"bookstall-saathi\" data-index=\"1\" aria-haspopup=\"dialog\" aria-label=\"View BookStall Saathi desktop Central Stock screenshot\"><img src=\"bookstall-saathi-desktop-stock.png\" width=\"1440\" height=\"900\" alt=\"BookStall Saathi desktop inventory, stock filters, and book quantities\" data-caption=\"Desktop · Central Stock\" data-picture-index=\"1\" loading=\"lazy\" decoding=\"async\"></button>\n                <button type=\"button\" data-gallery=\"bookstall-saathi\" data-index=\"2\" aria-haspopup=\"dialog\" aria-label=\"View BookStall Saathi desktop Collections &amp; Distributions screenshot\"><img src=\"bookstall-saathi-desktop-collections.png\" width=\"1440\" height=\"900\" alt=\"BookStall Saathi desktop collection totals and sample transactions\" data-caption=\"Desktop · Collections &amp; Distributions\" data-picture-index=\"2\" loading=\"lazy\" decoding=\"async\"></button>\n              </div>\n              <div hidden>\n                <img src=\"bookstall-saathi-mobile-home.png\" width=\"780\" height=\"1688\" alt=\"BookStall Saathi mobile demo workspace and upcoming bookstall\" data-caption=\"Mobile · Home\" data-picture-index=\"3\" loading=\"lazy\" decoding=\"async\">\n                <img src=\"bookstall-saathi-mobile-stock.png\" width=\"780\" height=\"1688\" alt=\"BookStall Saathi mobile inventory and stock filters\" data-caption=\"Mobile · Central Stock\" data-picture-index=\"4\" loading=\"lazy\" decoding=\"async\">\n                <img src=\"bookstall-saathi-mobile-collections.png\" width=\"780\" height=\"1688\" alt=\"BookStall Saathi mobile collection totals and payment filters\" data-caption=\"Mobile · Collections &amp; Distributions\" data-picture-index=\"5\" loading=\"lazy\" decoding=\"async\">\n              </div>\n            </div>"],
+    ["              <a class=\"quiet-link\" href=\"https://bookstallsaathi.pages.dev/\" target=\"_blank\" rel=\"noopener noreferrer\">Visit BookStall Saathi</a>", "              <button class=\"gallery-button quiet-link\" type=\"button\" data-gallery=\"bookstall-saathi\" aria-haspopup=\"dialog\">View 6 screenshots</button>\n              <a class=\"quiet-link\" href=\"https://bookstallsaathi.pages.dev/\" target=\"_blank\" rel=\"noopener noreferrer\">Visit BookStall Saathi</a>"],
+    ["      function nextTributePause(after) {\n        const lap = journey.getLap(after);\n        const pauseIn = route => {\n          const tribute = route.encounters.find(scene => scene.kind === 'tribute');\n          if (!tribute) return Infinity;\n          const facingForwardAt = route.startTime + tribute.start + laikaTiming.returnEnd;\n          fillWelcomeStarts(facingForwardAt);\n          return welcomeStarts.find(start => start >= facingForwardAt) + welcomeSettlesAt;\n        };\n        const current = pauseIn(journey.getRoute(lap));\n        return current > after ? current : pauseIn(journey.getRoute(lap + 1));\n      }\n\n", ""],
+    ["return { resize, render, seekWormhole, nextTributePause };", "return { resize, render, seekWormhole };"],
+    ["    let hasPausedForTribute = false;\n    const tributePauseAt = gridRenderer.nextTributePause(0);\n", ""],
+    ["    function renderGridFrame(now) {\n      let elapsed = gridElapsed(now);\n      if (!motionPreference.matches && !hasPausedForTribute && elapsed >= tributePauseAt) {\n        // Freeze the fully revealed welcome even if playback steps past the checkpoint.\n        elapsed = tributePauseAt;\n        pausedElapsed = elapsed;\n        motionStart = null;\n        hasPausedForTribute = true;\n        setPaused(true);\n      }\n      gridRenderer.render(elapsed, motionPreference.matches);\n    }", "    function renderGridFrame(now) {\n      gridRenderer.render(gridElapsed(now), motionPreference.matches);\n    }"],
+  ]);
+}
+
+const source = updatePortfolioMedia(updateBookstallProject(updatePortfolioBio(updateWelcomeJourney(fitWelcomeCanvas(readFileSync('kdm.html', 'utf8')))))).replace(
   'data-space-object="burning-asteroid" data-name="Burning asteroid"',
   'data-space-object="burning-asteroid" data-name="Meteor"',
 );
@@ -340,7 +353,17 @@ const html = source.replace(
 
 if (Buffer.byteLength(html) >= 2_000_000) throw new Error('Homepage is above the Googlebot HTML limit.');
 writeFileSync(output + '/index.html', html);
-for (const media of ['bookstall-saathi-cover.png', 'bookstall-saathi-walkthrough.mp4']) {
+const bookstallMedia = [
+  'bookstall-saathi-cover.png',
+  'bookstall-saathi-walkthrough.mp4',
+  'bookstall-saathi-desktop-home.png',
+  'bookstall-saathi-desktop-stock.png',
+  'bookstall-saathi-desktop-collections.png',
+  'bookstall-saathi-mobile-home.png',
+  'bookstall-saathi-mobile-stock.png',
+  'bookstall-saathi-mobile-collections.png',
+];
+for (const media of bookstallMedia) {
   copyFileSync(media, output + '/' + media);
 }
 const previewImage = readFileSync(previewFile + '.base64', 'utf8');
